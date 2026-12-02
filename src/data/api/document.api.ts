@@ -2,6 +2,8 @@
 
 import { invokeEdge } from '../supabase/invokeEdge'
 
+import { toOfficeViewerUrl } from './files.api'
+
 const EDGE = {
   carbone_io_wrapper: 'carbone-io-wrapper',
 } as const
@@ -125,4 +127,61 @@ export async function fetchPlanExcel({
       responseType: 'blob',
     },
   )
+}
+
+export type PlanMapaPreview = {
+  url: string
+  source: 'google' | 'local-html'
+}
+
+export async function fetchPlanMapaPreview(
+  plan_estudio_id: string,
+): Promise<PlanMapaPreview> {
+  const isLocal =
+    typeof window !== 'undefined' &&
+    ['localhost', '127.0.0.1'].includes(window.location.hostname)
+
+  if (isLocal) {
+    const html = await invokeEdge<string>(
+      EDGE.carbone_io_wrapper,
+      {
+        action: 'previewMapaHtml',
+        plan_estudio_id,
+      },
+      {
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        responseType: 'text',
+      },
+    )
+    return {
+      url: window.URL.createObjectURL(new Blob([html], { type: 'text/html' })),
+      source: 'local-html',
+    }
+  }
+
+  const result = await invokeEdge<{
+    data: { signedUrl: string; expiresIn: number }
+  }>(
+    EDGE.carbone_io_wrapper,
+    {
+      action: 'previewMapa',
+      plan_estudio_id,
+    },
+    {
+      headers: {
+        'Content-Type': 'application/json',
+      },
+    },
+  )
+
+  if (!result.data.signedUrl) {
+    throw new Error('No se recibió una URL válida para previsualizar el mapa.')
+  }
+
+  return {
+    url: toOfficeViewerUrl(result.data.signedUrl),
+    source: 'google',
+  }
 }

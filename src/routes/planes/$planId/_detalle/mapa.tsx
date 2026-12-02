@@ -7,11 +7,14 @@ import {
   AlertTriangle,
   Calculator,
   Download,
+  Eye,
+  ExternalLink,
   GitBranch,
   Hash,
   Layers,
   Loader2,
   Plus,
+  RefreshCw,
   Sparkles,
   X,
 } from 'lucide-react'
@@ -101,6 +104,7 @@ import {
 } from '@/components/ui/tooltip'
 import {
   useExportarMapaExcel,
+  usePrevisualizarMapa,
   usePlan,
   usePlanAsignaturas,
   usePlanLineas,
@@ -1838,6 +1842,14 @@ function MapaCurricularPage() {
 
   const { mutateAsync: prepararExcel, isPending: preparandoExcel } =
     useExportarMapaExcel()
+  const { mutateAsync: prepararMapaPreview, isPending: preparandoMapaPreview } =
+    usePrevisualizarMapa()
+  const [mapaPreviewUrl, setMapaPreviewUrl] = useState<string | null>(null)
+  const [mapaPreviewOpen, setMapaPreviewOpen] = useState(false)
+  const [mapaPreviewRequested, setMapaPreviewRequested] = useState(false)
+  const [mapaPreviewError, setMapaPreviewError] = useState(false)
+  const [mapaPreviewLoaded, setMapaPreviewLoaded] = useState(false)
+  const mapaPreviewUrlRef = useRef<string | null>(null)
 
   const descargarExcel = async () => {
     try {
@@ -1860,6 +1872,36 @@ function MapaCurricularPage() {
       })
     }
   }
+
+  const cargarMapaPreview = useCallback(async () => {
+    setMapaPreviewRequested(false)
+    setMapaPreviewError(false)
+    setMapaPreviewLoaded(false)
+    try {
+      const preview = await prepararMapaPreview(planId)
+      if (mapaPreviewUrlRef.current) {
+        window.URL.revokeObjectURL(mapaPreviewUrlRef.current)
+      }
+      mapaPreviewUrlRef.current =
+        preview.source === 'local-html' ? preview.url : null
+      setMapaPreviewUrl(preview.url)
+    } catch (error) {
+      console.error('Error cargando la previsualización del mapa:', error)
+      setMapaPreviewUrl(null)
+      setMapaPreviewError(true)
+    } finally {
+      setMapaPreviewRequested(true)
+    }
+  }, [planId, prepararMapaPreview])
+
+  useEffect(() => {
+    return () => {
+      if (mapaPreviewUrlRef.current) {
+        window.URL.revokeObjectURL(mapaPreviewUrlRef.current)
+        mapaPreviewUrlRef.current = null
+      }
+    }
+  }, [])
 
   /**
    * Cada trazo de seriación lleva el color de la línea curricular a la que
@@ -2172,6 +2214,24 @@ function MapaCurricularPage() {
           <TooltipTrigger asChild>
             <Button
               variant="outline"
+              size="icon"
+              className="h-9 w-9"
+              aria-label="Previsualizar mapa curricular"
+              onClick={() => {
+                setMapaPreviewOpen(true)
+                if (!mapaPreviewRequested) void cargarMapaPreview()
+              }}
+            >
+              <Eye className="h-4 w-4" />
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent>Previsualizar mapa curricular</TooltipContent>
+        </Tooltip>
+
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button
+              variant="outline"
               size={preparandoExcel ? 'default' : 'icon'}
               aria-label={
                 preparandoExcel ? 'Preparando Excel' : 'Exportar a Excel'
@@ -2202,6 +2262,92 @@ function MapaCurricularPage() {
           {preparandoExcel ? 'Preparando Excel' : ''}
         </span>
       </BarraVistaCurricular>
+
+      {mapaPreviewOpen && (
+        <section
+          aria-labelledby="mapa-preview-heading"
+          className="bg-muted/40 overflow-hidden rounded-xl"
+        >
+          <header className="gap-control px-control py-relacionado flex flex-wrap items-center justify-between">
+            <h2
+              id="mapa-preview-heading"
+              className="text-foreground text-sm font-semibold"
+            >
+              Previsualización del mapa curricular
+            </h2>
+            <div className="gap-micro flex items-center">
+              {mapaPreviewUrl && !preparandoMapaPreview && (
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="h-8 w-8"
+                      aria-label="Abrir la previsualización en nueva pestaña"
+                      onClick={() => window.open(mapaPreviewUrl, '_blank')}
+                    >
+                      <ExternalLink className="h-4 w-4" />
+                    </Button>
+                  </TooltipTrigger>
+                  <TooltipContent>Abrir en nueva pestaña</TooltipContent>
+                </Tooltip>
+              )}
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="h-8 w-8"
+                    aria-label="Cerrar previsualización"
+                    onClick={() => setMapaPreviewOpen(false)}
+                  >
+                    <X className="h-4 w-4" />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>Cerrar previsualización</TooltipContent>
+              </Tooltip>
+            </div>
+          </header>
+
+          {preparandoMapaPreview || !mapaPreviewRequested ? (
+            <div className="text-muted-foreground gap-relacionado px-seccion py-pagina flex min-h-80 flex-col items-center justify-center">
+              <Loader2 size={32} className="motion-safe:animate-spin" />
+              <p className="text-sm">Generando vista previa…</p>
+            </div>
+          ) : mapaPreviewUrl ? (
+            <div className="relative">
+              {!mapaPreviewLoaded && (
+                <div className="text-muted-foreground gap-relacionado bg-muted/40 absolute inset-0 z-10 flex min-h-80 flex-col items-center justify-center">
+                  <Loader2 size={32} className="motion-safe:animate-spin" />
+                  <p className="text-sm">Cargando el visor de Excel…</p>
+                </div>
+              )}
+              <iframe
+                src={mapaPreviewUrl}
+                onLoad={() => setMapaPreviewLoaded(true)}
+                className="h-200 w-full border-none dark:hue-rotate-180 dark:invert"
+                title="Previsualización del mapa curricular"
+              />
+            </div>
+          ) : (
+            <div className="gap-relacionado px-seccion py-pagina flex min-h-40 flex-col items-center justify-center text-center">
+              <p className="text-muted-foreground text-sm">
+                No se pudo generar la previsualización.
+              </p>
+              {mapaPreviewError && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => void cargarMapaPreview()}
+                >
+                  <RefreshCw className="mr-relacionado h-4 w-4" />
+                  Reintentar
+                </Button>
+              )}
+            </div>
+          )}
+        </section>
+      )}
 
       {data?.categoria === 'AREA_COMUN' && (
         <AreaComunBloquesLegend
