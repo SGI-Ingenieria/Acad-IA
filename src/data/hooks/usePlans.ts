@@ -6,7 +6,7 @@ import {
 } from '@tanstack/react-query'
 import { useEffect } from 'react'
 
-import { fetchPlanExcel } from '../api/document.api'
+import { fetchPlanExcel, fetchPlanMapaPreview } from '../api/document.api'
 import {
   ai_generate_plan,
   plan_registro_oficial_upsert,
@@ -624,6 +624,14 @@ export function useExportarMapaExcel() {
   return useMutation({
     mutationFn: (planId: UUID) =>
       fetchPlanExcel({ plan_estudio_id: planId, convertTo: 'xlsx' }),
+    networkMode: 'always',
+    meta: { errorMessage: false },
+  })
+}
+
+export function usePrevisualizarMapa() {
+  return useMutation({
+    mutationFn: (planId: UUID) => fetchPlanMapaPreview(planId),
     networkMode: 'always',
     meta: { errorMessage: false },
   })

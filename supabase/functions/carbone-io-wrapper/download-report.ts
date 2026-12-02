@@ -21,6 +21,7 @@ import {
   postProcessDatosPlan,
   type FieldMeta,
 } from '../_shared/camposDocumento.ts'
+import { clientSignedUrl } from '../learning-package-export/cache.ts'
 import { postProcessRenderedDocxRichtext } from './richtext-template.ts'
 
 const DownloadReportBodySchema = z.record(z.unknown()).optional().default({})
@@ -2187,4 +2188,278 @@ export async function handleDownloadReportAction(args: {
   })
 
   return downloadToResponse(ensureCarboneDownload(result))
+}
+
+const PreviewMapaSchema = z.object({
+  action: z.literal('previewMapa'),
+  plan_estudio_id: z.string().min(1),
+})
+
+const PreviewMapaHtmlSchema = z.object({
+  action: z.literal('previewMapaHtml'),
+  plan_estudio_id: z.string().min(1),
+})
+
+export async function prepararPreviewMapa(args: {
+  bodyUnknown: unknown
+  supabase: SupabaseClient
+  carboneBaseUrl: string
+  carboneApiToken: string
+  requestUrl: string
+}): Promise<{ signedUrl: string; expiresIn: number }> {
+  const input = PreviewMapaSchema.parse(args.bodyUnknown)
+  const carbone = new CarboneClient(args.carboneBaseUrl, args.carboneApiToken)
+  const datosExcel = await prepararDatosParaExcel(
+    args.supabase,
+    input.plan_estudio_id,
+  )
+  const excelTemplateId = await loadExcelTemplateIdForPlan(
+    args.supabase,
+    input.plan_estudio_id,
+  )
+  const renderResult = await carbone.render(
+    excelTemplateId,
+    { data: datosExcel },
+    { download: true, format: 'xlsx' },
+  )
+  const result = ensureCarboneDownload(renderResult)
+  const processedBuffer = await postProcessExcel(result.buffer, {
+    ...datosExcel.config,
+    lineasCompletas: datosExcel.lineas,
+  })
+
+  const bucket = 'documentos-academicos'
+  const path = `previews/mapa-curricular/${input.plan_estudio_id}.xlsx`
+  const expiresIn = 600
+  const { error: uploadError } = await args.supabase.storage
+    .from(bucket)
+    .upload(path, processedBuffer as any, {
+      contentType:
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      cacheControl: String(expiresIn),
+      upsert: true,
+    })
+
+  if (uploadError) {
+    throw new HttpError(
+      502,
+      'No se pudo preparar la previsualización del mapa.',
+      'MAPA_PREVIEW_UPLOAD_FAILED',
+      { cause: uploadError.message },
+    )
+  }
+
+  const { data: signed, error: signedError } = await args.supabase.storage
+    .from(bucket)
+    .createSignedUrl(path, expiresIn, { download: false })
+
+  if (signedError || !signed?.signedUrl) {
+    throw new HttpError(
+      502,
+      'No se pudo crear la URL de previsualización del mapa.',
+      'MAPA_PREVIEW_SIGNED_URL_FAILED',
+      { cause: signedError?.message },
+    )
+  }
+
+  return {
+    signedUrl: clientSignedUrl(signed.signedUrl, args.requestUrl),
+    expiresIn,
+  }
+}
+
+function escapePreviewHtml(value: unknown): string {
+  return String(value ?? '')
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#39;')
+}
+
+function previewColor(color: unknown): string | null {
+  if (typeof color === 'string') {
+    const normalized = color.replace(/^#/, '')
+    const rgb = normalized.length === 8 ? normalized.slice(2) : normalized
+    return /^[0-9a-f]{6}$/i.test(rgb) ? `#${rgb}` : null
+  }
+  if (color && typeof color === 'object' && 'argb' in color) {
+    return previewColor((color as { argb?: unknown }).argb)
+  }
+  return null
+}
+
+function previewBorder(border: unknown): string | null {
+  if (!border || typeof border !== 'object') return null
+  const value = border as { style?: unknown; color?: unknown }
+  const width =
+    value.style === 'medium' || value.style === 'thick'
+      ? '2px'
+      : value.style === 'double'
+        ? '3px'
+        : '1px'
+  const style = value.style === 'double' ? 'double' : 'solid'
+  return `${width} ${style} ${previewColor(value.color) ?? '#777'}`
+}
+
+function previewCellText(cell: any): string {
+  const value = cell?.value
+  if (value === null || value === undefined || value === '') return ''
+  if (typeof value === 'object') {
+    if (Array.isArray(value.richText)) {
+      return value.richText.map((part: any) => part?.text ?? '').join('')
+    }
+    if ('result' in value) return String(value.result ?? '')
+    if ('text' in value) return String(value.text ?? '')
+  }
+  return String(value)
+}
+
+function previewCellStyle(cell: any): string {
+  const style = cell?.style ?? {}
+  const declarations: Array<string> = []
+  const font = style.font ?? {}
+  const alignment = style.alignment ?? {}
+  const fill = style.fill?.fgColor ?? style.fill?.bgColor
+  const border = style.border ?? {}
+
+  if (font.bold) declarations.push('font-weight:700')
+  if (font.italic) declarations.push('font-style:italic')
+  if (font.size) declarations.push(`font-size:${Math.max(8, font.size)}pt`)
+  if (font.color) {
+    const color = previewColor(font.color)
+    if (color) declarations.push(`color:${color}`)
+  }
+  if (fill) {
+    const color = previewColor(fill)
+    if (color) declarations.push(`background-color:${color}`)
+  }
+  if (alignment.horizontal) {
+    declarations.push(`text-align:${alignment.horizontal}`)
+  }
+  if (alignment.vertical) {
+    declarations.push(`vertical-align:${alignment.vertical}`)
+  }
+  if (alignment.wrapText) declarations.push('white-space:normal')
+  else declarations.push('white-space:nowrap')
+  for (const [side, cssSide] of [
+    ['top', 'border-top'],
+    ['right', 'border-right'],
+    ['bottom', 'border-bottom'],
+    ['left', 'border-left'],
+  ] as const) {
+    const value = previewBorder(border[side])
+    if (value) declarations.push(`${cssSide}:${value}`)
+  }
+  return declarations.join(';')
+}
+
+export async function prepararPreviewMapaHtml(args: {
+  bodyUnknown: unknown
+  supabase: SupabaseClient
+  carboneBaseUrl: string
+  carboneApiToken: string
+}): Promise<string> {
+  const input = PreviewMapaHtmlSchema.parse({
+    ...(args.bodyUnknown as Record<string, unknown>),
+  })
+  const carbone = new CarboneClient(args.carboneBaseUrl, args.carboneApiToken)
+  const datosExcel = await prepararDatosParaExcel(
+    args.supabase,
+    input.plan_estudio_id,
+  )
+  const excelTemplateId = await loadExcelTemplateIdForPlan(
+    args.supabase,
+    input.plan_estudio_id,
+  )
+  const renderResult = await carbone.render(
+    excelTemplateId,
+    { data: datosExcel },
+    { download: true, format: 'xlsx' },
+  )
+  const result = ensureCarboneDownload(renderResult)
+  const processedBuffer = await postProcessExcel(result.buffer, {
+    ...datosExcel.config,
+    lineasCompletas: datosExcel.lineas,
+  })
+
+  const workbook = new Workbook()
+  await workbook.xlsx.load(processedBuffer as any)
+  const sheets = workbook.worksheets
+  const renderedSheets = sheets.map((sheet: any, sheetIndex: number) => {
+    const merges = Object.values(sheet._merges ?? {})
+      .map((merge: any) => merge?.model ?? merge)
+      .filter(
+        (merge: any) =>
+          merge &&
+          Number.isFinite(merge.top) &&
+          Number.isFinite(merge.left) &&
+          Number.isFinite(merge.bottom) &&
+          Number.isFinite(merge.right),
+      ) as Array<{
+      top: number
+      left: number
+      bottom: number
+      right: number
+    }>
+    const mergeByMaster = new Map(
+      merges.map((merge) => [`${merge.top}:${merge.left}`, merge]),
+    )
+    const mergeSlaves = new Set(
+      merges.flatMap((merge) => {
+        const cells: Array<string> = []
+        for (let row = merge.top; row <= merge.bottom; row += 1) {
+          for (let col = merge.left; col <= merge.right; col += 1) {
+            if (row !== merge.top || col !== merge.left) {
+              cells.push(`${row}:${col}`)
+            }
+          }
+        }
+        return cells
+      }),
+    )
+    let maxColumn = Math.min(Math.max(sheet.columnCount ?? 1, 1), 80)
+    for (const merge of merges) maxColumn = Math.max(maxColumn, merge.right)
+
+    const rows = []
+    for (let row = 1; row <= sheet.rowCount; row += 1) {
+      const cells = []
+      for (let col = 1; col <= maxColumn; col += 1) {
+        const key = `${row}:${col}`
+        if (mergeSlaves.has(key)) continue
+        const cell = sheet.getCell(row, col)
+        const merge = mergeByMaster.get(key)
+        const text = previewCellText(cell)
+        const attributes = [
+          `style="${escapePreviewHtml(previewCellStyle(cell))}"`,
+        ]
+        if (merge) {
+          const rowSpan = merge.bottom - merge.top + 1
+          const colSpan = merge.right - merge.left + 1
+          if (rowSpan > 1) attributes.push(`rowspan="${rowSpan}"`)
+          if (colSpan > 1) attributes.push(`colspan="${colSpan}"`)
+        }
+        cells.push(
+          `<td ${attributes.join(' ')}>${escapePreviewHtml(text)}</td>`,
+        )
+      }
+      rows.push(`<tr>${cells.join('')}</tr>`)
+    }
+
+    return `<section class="sheet" data-sheet="${sheetIndex}" ${
+      sheetIndex === 0 ? '' : 'hidden'
+    }><h2>${escapePreviewHtml(sheet.name)}</h2><div class="sheet-scroll"><table><tbody>${rows.join(
+      '',
+    )}</tbody></table></div></section>`
+  })
+  const tabs = sheets
+    .map(
+      (sheet: any, index: number) =>
+        `<button type="button" class="tab${index === 0 ? ' active' : ''}" data-tab="${index}">${escapePreviewHtml(sheet.name)}</button>`,
+    )
+    .join('')
+
+  return `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>
+body{margin:0;background:#f3f4f6;color:#111827;font:13px Arial,sans-serif}.toolbar{position:sticky;top:0;z-index:2;display:flex;gap:6px;overflow:auto;padding:10px;background:#1f2937}.tab{border:1px solid #4b5563;border-radius:5px;padding:7px 10px;background:#374151;color:#e5e7eb;cursor:pointer;white-space:nowrap}.tab.active{background:#2563eb;border-color:#60a5fa;color:#fff}.sheet{padding:18px}.sheet h2{margin:0 0 12px;font-size:16px}.sheet-scroll{overflow:auto;background:#fff;border:1px solid #9ca3af;box-shadow:0 1px 3px #0002}table{border-collapse:collapse;min-width:100%}td{min-width:42px;height:22px;padding:4px 6px;border:1px solid #d1d5db;vertical-align:middle}button:focus-visible{outline:2px solid #93c5fd;outline-offset:2px}
+</style></head><body><nav class="toolbar" aria-label="Hojas del mapa curricular">${tabs}</nav>${renderedSheets.join('')}<script>for(const button of document.querySelectorAll('[data-tab]')){button.addEventListener('click',()=>{const selected=button.dataset.tab;for(const tab of document.querySelectorAll('[data-tab]'))tab.classList.toggle('active',tab===button);for(const sheet of document.querySelectorAll('[data-sheet]'))sheet.hidden=sheet.dataset.sheet!==selected})}</script></body></html>`
 }

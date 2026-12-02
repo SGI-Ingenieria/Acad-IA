@@ -6,7 +6,7 @@
 import '@supabase/functions-js/edge-runtime.d.ts'
 import type { SupabaseClient as SupabaseJsClient } from '@supabase/supabase-js'
 import { z } from 'zod'
-import { preflightResponse } from '../_shared/cors.ts'
+import { corsHeaders, preflightResponse } from '../_shared/cors.ts'
 import type { Database } from '../_shared/database.types.ts'
 import { getEnv, requireEnv } from '../_shared/env.ts'
 import {
@@ -24,6 +24,8 @@ import {
 } from '../_shared/utils.ts'
 import {
   handleDownloadReportAction,
+  prepararPreviewMapa,
+  prepararPreviewMapaHtml,
   prepararPreviewParaAsignatura,
   prepararPreviewParaPlan,
 } from './download-report.ts'
@@ -34,6 +36,8 @@ type SupabaseClient = SupabaseJsClient<Database>
 const ActionSchema = z.object({
   action: z.enum([
     'downloadReport',
+    'previewMapa',
+    'previewMapaHtml',
     'listTemplates',
     'uploadTemplate',
     'deleteTemplate',
@@ -159,6 +163,33 @@ Deno.serve(async (req: Request): Promise<Response> => {
         )
 
         return response
+      }
+
+      case 'previewMapa': {
+        const result = await prepararPreviewMapa({
+          bodyUnknown,
+          supabase,
+          carboneBaseUrl: CARBONE_BASE_URL,
+          carboneApiToken: CARBONE_API_TOKEN,
+          requestUrl: req.url,
+        })
+        return json({ data: result })
+      }
+
+      case 'previewMapaHtml': {
+        const html = await prepararPreviewMapaHtml({
+          bodyUnknown,
+          supabase,
+          carboneBaseUrl: CARBONE_BASE_URL,
+          carboneApiToken: CARBONE_API_TOKEN,
+        })
+        return new Response(html, {
+          headers: {
+            ...corsHeaders,
+            'Cache-Control': 'no-store',
+            'Content-Type': 'text/html; charset=utf-8',
+          },
+        })
       }
 
       case 'listTemplates': {

@@ -114,16 +114,14 @@ const getExtension = (path: string) => {
   return dot >= 0 ? base.slice(dot + 1).toLowerCase() : ''
 }
 
-const isOfficeDoc = (path: string) => {
+export const isOfficeDoc = (path: string) => {
   const ext = getExtension(path)
 
-  return ext === 'doc' || ext === 'docx'
+  return ['doc', 'docx', 'xls', 'xlsx'].includes(ext)
 }
 
-const toOfficeViewerUrl = (signedUrl: string) => {
+export const toOfficeViewerUrl = (signedUrl: string) => {
   const url = rewriteSignedUrlForLocalKong(signedUrl)
-
-  console.log('URL a enviar a Google:', url)
 
   return `https://docs.google.com/gview?url=${encodeURIComponent(
     url,
