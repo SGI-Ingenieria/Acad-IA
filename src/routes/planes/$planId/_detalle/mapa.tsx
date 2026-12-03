@@ -7,6 +7,7 @@ import {
   AlertTriangle,
   Calculator,
   Download,
+  Eye,
   GitBranch,
   Hash,
   Layers,
@@ -2165,6 +2166,28 @@ function MapaCurricularPage() {
             </Button>
           </TooltipTrigger>
           <TooltipContent>Ver bloques de conocimiento</TooltipContent>
+        </Tooltip>
+
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button
+              variant="outline"
+              size="icon"
+              className="h-9 w-9"
+              aria-label="Abrir visualizador del mapa curricular"
+              onClick={() =>
+                void navigate({
+                  to: '/planes/$planId/visualizador',
+                  params: { planId },
+                  resetScroll: false,
+                  viewTransition: true,
+                })
+              }
+            >
+              <Eye className="h-4 w-4" />
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent>Visualizar mapa curricular</TooltipContent>
         </Tooltip>
 
         <Tooltip>
