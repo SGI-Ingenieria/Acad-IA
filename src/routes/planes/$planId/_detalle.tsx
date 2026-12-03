@@ -236,12 +236,6 @@ function RouteComponent() {
   const planTabs = [
     ...planTabsAntesCurriculo,
     tabCurricular,
-    {
-      value: 'visualizador',
-      to: '/planes/$planId/visualizador' as const,
-      label: 'Visualizador',
-      dataGuia: 'fase-visualizador',
-    },
     ...planTabsDespuesCurriculo,
   ]
   const planTabActual = pathname.includes(`/planes/${planId}/asignaturas`)
@@ -249,7 +243,7 @@ function RouteComponent() {
     : esRutaMapa || esRutaBloques
       ? 'curriculo'
       : esRutaVisualizador
-        ? 'visualizador'
+        ? 'curriculo'
         : pathname.includes(`/planes/${planId}/documento`)
           ? 'documento'
           : 'general'

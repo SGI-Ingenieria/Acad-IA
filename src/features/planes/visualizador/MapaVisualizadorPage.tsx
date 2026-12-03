@@ -1,13 +1,13 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
 import { ExternalLink, Loader2, RefreshCw } from 'lucide-react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 
-import { usePrevisualizarMapa } from '@/data'
 import { Button } from '@/components/ui/button'
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
 } from '@/components/ui/tooltip'
+import { usePrevisualizarMapa } from '@/data'
 
 type MapaVisualizadorPageProps = {
   planId: string
@@ -61,7 +61,7 @@ export function MapaVisualizadorPage({ planId }: MapaVisualizadorPageProps) {
           >
             Visualizador del mapa curricular
           </h1>
-          <p className="text-muted-foreground mt-1 text-sm">
+          <p className="text-muted-foreground mt-micro text-sm">
             Consulta el Excel generado sin descargarlo.
           </p>
         </div>
