@@ -1,13 +1,13 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
 import { ExternalLink, Loader2, RefreshCw } from 'lucide-react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 
-import { usePrevisualizarMapa } from '@/data'
 import { Button } from '@/components/ui/button'
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
 } from '@/components/ui/tooltip'
+import { usePrevisualizarMapa } from '@/data'
 
 type MapaVisualizadorPageProps = {
   planId: string
