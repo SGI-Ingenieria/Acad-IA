@@ -20,4 +20,14 @@ describe('visor de archivos Office', () => {
     expect(viewer.searchParams.get('embedded')).toBe('true')
     expect(viewer.searchParams.get('url')).toBe(source)
   })
+
+  test('fuerza HTTPS para URLs de Supabase', () => {
+    const viewer = new URL(
+      toOfficeViewerUrl(
+        'http://exdkssurzmjnnhgtiama.supabase.co/storage/v1/object/sign/mapa.xlsx?token=abc',
+      ),
+    )
+
+    expect(viewer.searchParams.get('url')).toStartWith('https://')
+  })
 })

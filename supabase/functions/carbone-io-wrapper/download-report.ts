@@ -2263,7 +2263,9 @@ export async function prepararPreviewMapa(args: {
   }
 
   return {
-    signedUrl: clientSignedUrl(signed.signedUrl, args.requestUrl),
+    signedUrl: normalizePreviewUrlForGoogle(
+      clientSignedUrl(signed.signedUrl, args.requestUrl),
+    ),
     expiresIn,
   }
 }
@@ -2352,6 +2354,18 @@ function previewCellStyle(cell: any): string {
     if (value) declarations.push(`${cssSide}:${value}`)
   }
   return declarations.join(';')
+}
+
+function normalizePreviewUrlForGoogle(signedUrl: string): string {
+  try {
+    const url = new URL(signedUrl)
+    if (url.protocol === 'http:' && url.hostname.endsWith('.supabase.co')) {
+      url.protocol = 'https:'
+    }
+    return url.toString()
+  } catch {
+    return signedUrl
+  }
 }
 
 export async function prepararPreviewMapaHtml(args: {
