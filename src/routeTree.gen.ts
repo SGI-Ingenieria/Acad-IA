@@ -30,6 +30,7 @@ import { Route as PlanesPlanIdDetalleRouteImport } from './routes/planes/$planId
 import { Route as AdministracionReferenciasRecientesRouteImport } from './routes/administracion/referencias/recientes'
 import { Route as AdministracionReferenciasArchivosRouteImport } from './routes/administracion/referencias/archivos'
 import { Route as PlanesPlanIdDetalleIndexRouteImport } from './routes/planes/$planId/_detalle/index'
+import { Route as PlanesPlanIdDetalleVisualizadorRouteImport } from './routes/planes/$planId/_detalle/visualizador'
 import { Route as PlanesPlanIdDetalleRegistroOficialRouteImport } from './routes/planes/$planId/_detalle/registro-oficial'
 import { Route as PlanesPlanIdDetalleMapaRouteImport } from './routes/planes/$planId/_detalle/mapa'
 import { Route as PlanesPlanIdDetalleIaplanRouteImport } from './routes/planes/$planId/_detalle/iaplan'
@@ -173,6 +174,12 @@ const PlanesPlanIdDetalleIndexRoute =
   PlanesPlanIdDetalleIndexRouteImport.update({
     id: '/',
     path: '/',
+    getParentRoute: () => PlanesPlanIdDetalleRoute,
+  } as any)
+const PlanesPlanIdDetalleVisualizadorRoute =
+  PlanesPlanIdDetalleVisualizadorRouteImport.update({
+    id: '/visualizador',
+    path: '/visualizador',
     getParentRoute: () => PlanesPlanIdDetalleRoute,
   } as any)
 const PlanesPlanIdDetalleRegistroOficialRoute =
@@ -388,6 +395,7 @@ export interface FileRoutesByFullPath {
   '/planes/$planId/iaplan': typeof PlanesPlanIdDetalleIaplanRoute
   '/planes/$planId/mapa': typeof PlanesPlanIdDetalleMapaRoute
   '/planes/$planId/registro-oficial': typeof PlanesPlanIdDetalleRegistroOficialRoute
+  '/planes/$planId/visualizador': typeof PlanesPlanIdDetalleVisualizadorRoute
   '/planes/$planId/': typeof PlanesPlanIdDetalleIndexRoute
   '/administracion/estructuras/$modo/{-$id}/plantillas': typeof AdministracionEstructurasModoChar123IdChar125PlantillasRoute
   '/administracion/facultades/$tipo/$entityId/archivar': typeof AdministracionFacultadesTipoEntityIdArchivarRoute
@@ -436,6 +444,7 @@ export interface FileRoutesByTo {
   '/planes/$planId/iaplan': typeof PlanesPlanIdDetalleIaplanRoute
   '/planes/$planId/mapa': typeof PlanesPlanIdDetalleMapaRoute
   '/planes/$planId/registro-oficial': typeof PlanesPlanIdDetalleRegistroOficialRoute
+  '/planes/$planId/visualizador': typeof PlanesPlanIdDetalleVisualizadorRoute
   '/planes/$planId': typeof PlanesPlanIdDetalleIndexRoute
   '/administracion/estructuras/$modo/{-$id}/plantillas': typeof AdministracionEstructurasModoChar123IdChar125PlantillasRoute
   '/administracion/facultades/$tipo/$entityId/archivar': typeof AdministracionFacultadesTipoEntityIdArchivarRoute
@@ -489,6 +498,7 @@ export interface FileRoutesById {
   '/planes/$planId/_detalle/iaplan': typeof PlanesPlanIdDetalleIaplanRoute
   '/planes/$planId/_detalle/mapa': typeof PlanesPlanIdDetalleMapaRoute
   '/planes/$planId/_detalle/registro-oficial': typeof PlanesPlanIdDetalleRegistroOficialRoute
+  '/planes/$planId/_detalle/visualizador': typeof PlanesPlanIdDetalleVisualizadorRoute
   '/planes/$planId/_detalle/': typeof PlanesPlanIdDetalleIndexRoute
   '/administracion/estructuras/$modo/{-$id}/plantillas': typeof AdministracionEstructurasModoChar123IdChar125PlantillasRoute
   '/administracion/facultades/$tipo/$entityId/archivar': typeof AdministracionFacultadesTipoEntityIdArchivarRoute
@@ -544,6 +554,7 @@ export interface FileRouteTypes {
     | '/planes/$planId/iaplan'
     | '/planes/$planId/mapa'
     | '/planes/$planId/registro-oficial'
+    | '/planes/$planId/visualizador'
     | '/planes/$planId/'
     | '/administracion/estructuras/$modo/{-$id}/plantillas'
     | '/administracion/facultades/$tipo/$entityId/archivar'
@@ -592,6 +603,7 @@ export interface FileRouteTypes {
     | '/planes/$planId/iaplan'
     | '/planes/$planId/mapa'
     | '/planes/$planId/registro-oficial'
+    | '/planes/$planId/visualizador'
     | '/planes/$planId'
     | '/administracion/estructuras/$modo/{-$id}/plantillas'
     | '/administracion/facultades/$tipo/$entityId/archivar'
@@ -644,6 +656,7 @@ export interface FileRouteTypes {
     | '/planes/$planId/_detalle/iaplan'
     | '/planes/$planId/_detalle/mapa'
     | '/planes/$planId/_detalle/registro-oficial'
+    | '/planes/$planId/_detalle/visualizador'
     | '/planes/$planId/_detalle/'
     | '/administracion/estructuras/$modo/{-$id}/plantillas'
     | '/administracion/facultades/$tipo/$entityId/archivar'
@@ -825,6 +838,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/planes/$planId/'
       preLoaderRoute: typeof PlanesPlanIdDetalleIndexRouteImport
+      parentRoute: typeof PlanesPlanIdDetalleRoute
+    }
+    '/planes/$planId/_detalle/visualizador': {
+      id: '/planes/$planId/_detalle/visualizador'
+      path: '/visualizador'
+      fullPath: '/planes/$planId/visualizador'
+      preLoaderRoute: typeof PlanesPlanIdDetalleVisualizadorRouteImport
       parentRoute: typeof PlanesPlanIdDetalleRoute
     }
     '/planes/$planId/_detalle/registro-oficial': {
@@ -1165,6 +1185,7 @@ interface PlanesPlanIdDetalleRouteChildren {
   PlanesPlanIdDetalleIaplanRoute: typeof PlanesPlanIdDetalleIaplanRoute
   PlanesPlanIdDetalleMapaRoute: typeof PlanesPlanIdDetalleMapaRoute
   PlanesPlanIdDetalleRegistroOficialRoute: typeof PlanesPlanIdDetalleRegistroOficialRoute
+  PlanesPlanIdDetalleVisualizadorRoute: typeof PlanesPlanIdDetalleVisualizadorRoute
   PlanesPlanIdDetalleIndexRoute: typeof PlanesPlanIdDetalleIndexRoute
   PlanesPlanIdDetalleIaplanChatRoute: typeof PlanesPlanIdDetalleIaplanChatRoute
 }
@@ -1180,6 +1201,7 @@ const PlanesPlanIdDetalleRouteChildren: PlanesPlanIdDetalleRouteChildren = {
   PlanesPlanIdDetalleMapaRoute: PlanesPlanIdDetalleMapaRoute,
   PlanesPlanIdDetalleRegistroOficialRoute:
     PlanesPlanIdDetalleRegistroOficialRoute,
+  PlanesPlanIdDetalleVisualizadorRoute: PlanesPlanIdDetalleVisualizadorRoute,
   PlanesPlanIdDetalleIndexRoute: PlanesPlanIdDetalleIndexRoute,
   PlanesPlanIdDetalleIaplanChatRoute: PlanesPlanIdDetalleIaplanChatRoute,
 }

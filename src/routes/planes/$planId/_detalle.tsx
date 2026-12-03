@@ -118,9 +118,6 @@ import {
   HISTORIAL_PLAN_GRUPOS,
 } from '@/types/search'
 
-// El tercer lugar es una única vista curricular con dos modos. Su etiqueta y
-// destino cambian entre «Bloques de conocimiento» y «Mapa Curricular» sin
-// añadir otra pestaña a la arquitectura del plan.
 const planTabsAntesCurriculo = [
   {
     value: 'general',
@@ -143,7 +140,11 @@ const planTabsDespuesCurriculo = [
 ] as const
 
 type PlanContextualPanel =
-  'comentarios' | 'ia' | 'flujo' | 'expertos' | 'historial'
+  | 'comentarios'
+  | 'ia'
+  | 'flujo'
+  | 'expertos'
+  | 'historial'
 
 function PlanNotFoundPage() {
   return (
@@ -221,6 +222,7 @@ function RouteComponent() {
   })
   const esRutaMapa = pathname.includes(`/planes/${planId}/mapa`)
   const esRutaBloques = pathname.includes(`/planes/${planId}/bloques`)
+  const esRutaVisualizador = pathname.includes(`/planes/${planId}/visualizador`)
   const mostrarMapaEnSlot =
     esRutaMapa || (!esRutaBloques && data?.fase_diseno === 'MAPA')
   const tabCurricular = {
@@ -234,15 +236,23 @@ function RouteComponent() {
   const planTabs = [
     ...planTabsAntesCurriculo,
     tabCurricular,
+    {
+      value: 'visualizador',
+      to: '/planes/$planId/visualizador' as const,
+      label: 'Visualizador',
+      dataGuia: 'fase-visualizador',
+    },
     ...planTabsDespuesCurriculo,
   ]
   const planTabActual = pathname.includes(`/planes/${planId}/asignaturas`)
     ? 'asignaturas'
     : esRutaMapa || esRutaBloques
       ? 'curriculo'
-      : pathname.includes(`/planes/${planId}/documento`)
-        ? 'documento'
-        : 'general'
+      : esRutaVisualizador
+        ? 'visualizador'
+        : pathname.includes(`/planes/${planId}/documento`)
+          ? 'documento'
+          : 'general'
 
   const { planViewers } = useRealtimePresence(planId)
 

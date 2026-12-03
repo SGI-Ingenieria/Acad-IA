@@ -122,9 +122,22 @@ export const isOfficeDoc = (path: string) => {
 
 export const toOfficeViewerUrl = (signedUrl: string) => {
   const url = rewriteSignedUrlForLocalKong(signedUrl)
+  let publicUrl = url
+  try {
+    const parsed = new URL(url)
+    if (
+      parsed.protocol === 'http:' &&
+      parsed.hostname.endsWith('.supabase.co')
+    ) {
+      parsed.protocol = 'https:'
+      publicUrl = parsed.toString()
+    }
+  } catch {
+    // Conservamos la URL original para que el visor muestre su propio error.
+  }
 
   return `https://docs.google.com/gview?url=${encodeURIComponent(
-    url,
+    publicUrl,
   )}&embedded=true`
 }
 
